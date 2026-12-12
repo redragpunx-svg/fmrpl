@@ -1,12 +1,20 @@
 {
- "name": "FM РПЛ — футбольный менеджер",
- "short_name": "FM РПЛ",
- "start_url": ".",
- "display": "standalone",
- "background_color": "#12331a",
- "theme_color": "#12331a",
- "icons": [
-  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
- ]
+  "name": "Football Career Manager",
+  "short_name": "FC Manager",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1a1a1a",
+  "theme_color": "#1a1a1a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }

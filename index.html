@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12331a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>FM РПЛ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,'Segoe UI',Roboto,sans-serif;background:repeating-linear-gradient(0deg,#3e8e41 0 46px,#38803b 46px 92px);color:#20301f;padding-bottom:78px;min-height:100vh}
+#hdr{position:sticky;top:0;background:#152b17;border-bottom:3px solid #d9a622;color:#f5efdd;padding:8px 12px;display:flex;gap:10px;align-items:center;z-index:5;flex-wrap:wrap}
+.crest{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;border:2px solid #d9a622;flex:none;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.hname{font-weight:800;font-size:16px}
+.hsub{font-size:12px;color:#cfe3c9}
+.hright{margin-left:auto;text-align:right;font-size:13px;line-height:1.5}
+main{max-width:780px;margin:0 auto;padding:12px}
+.card{background:#f7f2e4;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.card h3{font-size:15px;margin-bottom:8px;color:#2b2b12}
+.btn{background:#2e7d32;color:#fff;border:0;border-bottom:4px solid #1d5522;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn:active{transform:translateY(2px);border-bottom-width:2px}
+.btn.gold{background:#d9a622;border-bottom-color:#9c7315;color:#241c03}
+.btn.red{background:#b23b2e;border-bottom-color:#7c241b}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px;border-bottom-width:3px}
+.btn:disabled{opacity:.45;pointer-events:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 4px;text-align:left;border-bottom:1px solid #e0d8c2}
+tr.me td{background:#f4e6b8;font-weight:700}
+#nav{position:fixed;bottom:0;left:0;right:0;background:#152b17;border-top:3px solid #d9a622;display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;background:none;border:0;color:#cfe3c9;font-size:10px;padding:7px 1px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+#nav button.act{color:#ffd75e}
+#nav .ic{font-size:19px}
+.ev{padding:5px 6px;border-bottom:1px dashed #ddd;display:flex;justify-content:space-between;font-size:14px;gap:8px}
+.pitch{background:repeating-linear-gradient(90deg,#4a9b4e 0 40px,#439046 40px 80px);border-radius:10px;padding:12px 6px;border:2px solid #2c5a2e}
+.row{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:6px 0}
+.pl{background:rgba(255,255,255,.94);border-radius:8px;padding:3px 5px;font-size:10px;text-align:center;min-width:60px;line-height:1.35}
+.big{font-size:26px;font-weight:800;text-align:center;margin:6px 0}
+.tinj{color:#b23b2e;font-weight:700}
+.fgood{color:#1d7a2c;font-weight:700}.fbad{color:#b23b2e;font-weight:700}
+.small{font-size:12px;color:#5a5a44}
+#over{position:fixed;inset:0;background:rgba(10,20,10,.75);z-index:10;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:20px}
+#over.show{display:flex}
+#over .card{max-width:480px;width:100%;margin-top:30px}
+input[type=radio]{display:none}
+</style></head>
+<body>
+<header id="hdr"></header>
+<main id="screen"></main>
+<nav id="nav"></nav>
+<div id="over"></div>
+<script>
+'use strict';
+/* ================= ЛОГИКА ИГРЫ ================= */
+const LOGIC = (typeof document === 'undefined');
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function poisson(l){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=Math.random()}while(p>L&&k<20);return k-1}
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+
+const CLUBS=[
+ {n:'Зенит',c:'Санкт-Петербург',st:'Газпром Арена',cap:68000,col:'#0b57a4',str:84},
+ {n:'Спартак',c:'Москва',st:'Лукойл Арена',cap:45000,col:'#c8102e',str:82},
+ {n:'ЦСКА',c:'Москва',st:'ВЭБ Арена',cap:30000,col:'#a01f36',str:81},
+ {n:'Динамо',c:'Москва',st:'ВТБ Арена',cap:25700,col:'#1b5faa',str:80},
+ {n:'Локомотив',c:'Москва',st:'РЖД Арена',cap:27000,col:'#2e9e4f',str:79},
+ {n:'Краснодар',c:'Краснодар',st:'Стадион ФК Краснодар',cap:35000,col:'#1c7c43',str:82},
+ {n:'Рубин',c:'Казань',st:'Ак Барс Арена',cap:45000,col:'#7d1a26',str:76},
+ {n:'Балтика',c:'Калининград',st:'Ростех Арена',cap:35000,col:'#1f6fb5',str:74},
+ {n:'Ахмат',c:'Грозный',st:'Ахмат Арена',cap:30500,col:'#2e7d32',str:74},
+ {n:'Ростов',c:'Ростов-на-Дону',st:'Ростов Арена',cap:45000,col:'#c79a10',str:74},
+ {n:'Крылья Советов',c:'Самара',st:'Солидарность Самара Арена',cap:42000,col:'#1c5faa',str:74},
+ {n:'Динамо Мах.',c:'Махачкала',st:'Динамо Арена',cap:10000,col:'#b08c1e',str:72},
+ {n:'Акрон',c:'Тольятти',st:'Торпедо',cap:4500,col:'#e0801a',str:72},
+ {n:'Факел',c:'Воронеж',st:'ЦСП',cap:10000,col:'#2b6cb0',str:71},
+ {n:'Оренбург',c:'Оренбург',st:'Газпром Арена',cap:4500,col:'#2a7de1',str:71},
+ {n:'Родина',c:'Москва',st:'Родина Арена',cap:4500,col:'#8e2b3f',str:71}
+];
+const SUR=['Иванов','Петров','Смирнов','Кузнецов','Попов','Васильев','Соколов','Михайлов','Новиков','Фёдоров','Морозов','Волков','Алексеев','Лебедев','Семёнов','Егоров','Павлов','Козлов','Степанов','Николаев','Орлов','Андреев','Макаров','Никитин','Захаров','Зайцев','Соловьёв','Борисов','Яковлев','Григорьев','Романов','Воробьёв','Сергеев','Кулешов','Тарасов','Белов','Ерёмин','Титов','Дьяков','Мельников'];
+const INI=['А.','Б.','В.','Г.','Д.','Е.','И.','К.','Л.','М.','Н.','П.','Р.','С.'];
+const POSALL=['ВРТ','ЗАЩ','ПЗ','НАП'];
+const FORMS={'4-3-3':{'ВРТ':1,'ЗАЩ':4,'ПЗ':3,'НАП':3},'4-4-2':{'ВРТ':1,'ЗАЩ':4,'ПЗ':4,'НАП':2},'5-4-1':{'ВРТ':1,'ЗАЩ':5,'ПЗ':4,'НАП':1}};
+const STYLES={attack:{atk:1.12,def:0.92,n:'Атака'},balance:{atk:1,def:1,n:'Баланс'},defense:{atk:0.92,def:1.12,n:'Оборона'}};
+const CUP_ROUNDS=[5,11,17,24];
+const STAGE=['1/8 финала','1/4 финала','1/2 финала','Финал'];
+
+const val=p=>Math.round(Math.pow(Math.max(p.r-50,1),2)*0.16);
+const eff=p=>p.r*(0.85+0.15*p.f/100);
+const pname=p=>p.sur+' '+p.ini;
+
+function genPlayer(base,pos){
+ const age=17+rnd(19);
+ let r=base+rnd(15)-7;
+ if(age>30)r-=2;
+ r=Math.round(clamp(r,55,92));
+ return {pos,sur:pick(SUR),ini:pick(INI),r,age,f:70+rnd(31),inj:0};
+}
+function genSquad(ci){
+ const b=CLUBS[ci].str,sq=[],need=['ВРТ','ВРТ','ЗАЩ','ЗАЩ','ЗАЩ','ЗАЩ','ЗАЩ','ЗАЩ','ПЗ','ПЗ','ПЗ','ПЗ','ПЗ','ПЗ','НАП','НАП','НАП','НАП'];
+ need.forEach(pos=>sq.push(genPlayer(b,pos)));
+ sq.forEach((p,i)=>p.id=ci+'_'+i);
+ return sq;
+}
+function budget0(ci){return 120+(85-CLUBS[ci].str)*12}
+
+function makeFixtures(n){
+ let rot=[...Array(n).keys()];
+ const rounds=[];
+ for(let r=0;r<n-1;r++){
+  const pairs=[];
+  for(let i=0;i<n/2;i++)pairs.push(r%2?[rot[n-1-i],rot[i]]:[rot[i],rot[n-1-i]]);
+  rounds.push(pairs);
+  rot=[rot[0],rot[n-1]].concat(rot.slice(1,n-1));
+ }
+ const second=rounds.map(r=>r.map(p=>[p[1],p[0]]));
+ return rounds.concat(second);
+}
+
+let S=null;
+function newGame(ci){
+ S={v:3,ci,season:1,round:1,budget:budget0(ci),cap:CLUBS[ci].cap,
+  tab:Array.from({length:16},()=>({w:0,d:0,l:0,gf:0,ga:0,pts:0})),
+  gsl:{},fix:makeFixtures(16),res:[],squads:CLUBS.map((_,i)=>genSquad(i)),
+  tac:{sys:'4-3-3',style:'balance'},cup:{stage:0,done:null,ru:null,next:null,last:null},
+  hist:[],tro:{t:0,c:0},last:null,lastCup:null,market:[]};
+ refreshMarket();save();
+}
+function save(){if(typeof localStorage==='undefined')return;try{localStorage.setItem('fmrpl3',JSON.stringify(S))}catch(e){}}
+function load(){try{const s=localStorage.getItem('fmrpl3');if(s){S=JSON.parse(s);return true}}catch(e){}return false}
+
+function pickLineup(ci,sys){
+ const f=FORMS[sys||'4-3-3'];
+ const sq=S.squads[ci].filter(p=>p.inj<=0);
+ const L={};
+ for(const pos in f){L[pos]=sq.filter(p=>p.pos===pos).sort((a,b)=>eff(b)-eff(a)).slice(0,f[pos])}
+ return L;
+}
+function lineStr(L){let s=0,n=0;for(const pos in L){L[pos].forEach(p=>{s+=eff(p);n++})}return n?s/n:60}
+function aiStr(ci){
+ const sq=S.squads[ci].filter(p=>p.inj<=0).sort((a,b)=>b.r-a.r).slice(0,11);
+ return sq.reduce((a,p)=>a+p.r,0)/Math.max(sq.length,1);
+}
+function pickScorer(L){
+ const pool=[];
+ for(const pos in L){const w=pos==='НАП'?4:pos==='ПЗ'?2:1;L[pos].forEach(p=>{for(let i=0;i<w;i++)pool.push(p)})}
+ return pool.length?pick(pool):null;
+}
+function styleF(side){return side===S.ci?STYLES[S.tac.style]:{atk:1,def:1}}
+
+function simMatch(hI,aI,isCup){
+ const sysH=hI===S.ci?S.tac.sys:null,sysA=aI===S.ci?S.tac.sys:null;
+ const Lh=pickLineup(hI,sysH),La=pickLineup(aI,sysA);
+ const sh=lineStr(Lh),sa=lineStr(La);
+ const fH=styleF(hI),fA=styleF(aI);
+ const lam=cl=>clamp(cl,0.15,4.5);
+ let gh=poisson(lam(1.3*Math.pow((sh*fH.atk)/(sa*fA.def),1.3)*1.1));
+ let ga=poisson(lam(1.3*Math.pow((sa*fA.atk)/(sh*fH.def),1.3)));
+ const ev=[];
+ let penH=rnd(5),penA=rnd(5);
+ let winner=null;
+ if(isCup&&gh===ga){
+  const hw=Math.random()<sh/(sh+sa);
+  if(hw){penH=Math.max(penH,penA+1+rnd(2));winner=hI}else{penA=Math.max(penA,penH+1+rnd(2));winner=aI}
+  ev.push({m:120,side:'p',txt:'Пенальти '+penH+':'+penA});
+ }
+ for(let i=0;i<gh;i++)ev.push({m:1+rnd(93),side:'h',p:pickScorer(Lh)});
+ for(let i=0;i<ga;i++)ev.push({m:1+rnd(93),side:'a',p:pickScorer(La)});
+ ev.sort((x,y)=>x.m-y.m);
+ ev.forEach(e=>{if(e.p){S.gsl[e.p.id]=(S.gsl[e.p.id]||0)+1;e.name=pname(e.p)}});
+ // форма
+ const res=gh>ga?1:gh<ga?-1:0;
+ [ [Lh,hI,res>0?6:res<0?-4:1], [La,aI,res<0?6:res>0?-4:1] ].forEach(([L,ci,d])=>{
+  const inL=new Set();for(const pos in L)L[pos].forEach(p=>{inL.add(p.id);p.f=clamp(p.f+d,20,100)});
+  S.squads[ci].forEach(p=>{if(!inL.has(p.id))p.f=clamp(p.f+2,20,100)});
+ });
+ // травмы
+ [Lh,La].forEach(L=>{
+  if(Math.random()<0.09){
+   const all=[];for(const pos in L)all.push(...L[pos]);
+   const p=pick(all);p.inj=1+rnd(4);
+  }
+ });
+ return {h:hI,a:aI,gh,ga,ev,winner,penH,penA};
+}
+function simQuick(hI,aI){
+ const sh=aiStr(hI),sa=aiStr(aI);
+ let gh=poisson(clamp(1.3*Math.pow(sh/sa,1.3)*1.1,0.15,4.5));
+ let ga=poisson(clamp(1.3*Math.pow(sa/sh,1.3),0.15,4.5));
+ const sqH=S.squads[hI],sqA=S.squads[aI];
+ for(let i=0;i<gh;i++){const p=weightedPlayer(sqH);S.gsl[p.id]=(S.gsl[p.id]||0)+1}
+ for(let i=0;i<ga;i++){const p=weightedPlayer(sqA);S.gsl[p.id]=(S.gsl[p.id]||0)+1}
+ return {h:hI,a:aI,gh,ga,ev:[]};
+}
+function weightedPlayer(sq){
+ const pool=[];sq.forEach(p=>{const w=p.pos==='НАП'?4:p.pos==='ПЗ'?2:p.pos==='ЗАЩ'?1:0;if(w)for(let i=0;i<w;i++)pool.push(p)});
+ return pool.length?pick(pool):sq[0];
+}
+function applyTable(m){
+ const H=S.tab[m.h],A=S.tab[m.a];
+ H.gf+=m.gh;H.ga+=m.ga;A.gf+=m.ga;A.ga+=m.gh;
+ if(m.gh>m.ga){H.w++;A.l++;H.pts+=3}
+ else if(m.gh<m.ga){A.w++;H.l++;A.pts+=3}
+ else{H.d++;A.d++;H.pts++;A.pts++}
+}
+function cupProgress(){
+ const c=S.cup;
+ if(c.stage>=4)return null;
+ let pairs;
+ if(c.stage===0){const t=shuffle([...Array(16).keys()]);pairs=[];for(let i=0;i<16;i+=2)pairs.push([t[i],t[i+1]])}
+ else pairs=c.next;
+ const results=[];
+ pairs.forEach(pr=>{
+  let m;
+  if(pr[0]===S.ci||pr[1]===S.ci)m=simMatch(pr[0],pr[1],true);
+  else{
+   const sh=aiStr(pr[0]),sa=aiStr(pr[1]);
+   let gh=poisson(clamp(1.3*Math.pow(sh/sa,1.3)*1.1,0.15,4.5));
+   let ga=poisson(clamp(1.3*Math.pow(sa/sh,1.3),0.15,4.5));
+   let winner=null,penH=0,penA=0;
+   if(gh===ga){const hw=Math.random()<sh/(sh+sa);if(hw){penH=penA+1+rnd(3);winner=pr[0]}else{penA=penH+1+rnd(3);winner=pr[1]}}
+   m={h:pr[0],a:pr[1],gh,ga,ev:[],winner,penH,penA};
+  }
+  if(m.winner==null)m.winner=m.gh>m.ga?m.h:m.a;
+  results.push(m);
+ });
+ const winners=results.map(r=>r.winner);
+ c.last={stage:STAGE[c.stage],results};
+ winners.forEach(w=>{if(w===S.ci)S.budget+=40});
+ if(winners.length===1){c.done=winners[0];c.ru=results[0].winner===winners[0]?results[0].h===winners[0]?results[0].a:results[0].h:null}
+ c.stage++;
+ c.next=winners.length>1?(()=>{const w=shuffle(winners.slice());const p=[];for(let i=0;i<w.length;i+=2)p.push([w[i],w[i+1]]);return p})():null;
+ return c.last;
+}
+
+function playRound(){
+ if(S.round>30)return null;
+ const r=S.round-1;
+ S.squads.forEach(sq=>sq.forEach(p=>{if(p.inj>0)p.inj--}));
+ const fx=S.fix[r];
+ const mi=fx.findIndex(p=>p[0]===S.ci||p[1]===S.ci);
+ const roundRes=[];
+ let out={lg:null,cup:null};
+ fx.forEach((p,i)=>{
+  if(i===mi){
+   const m=simMatch(p[0],p[1],false);
+   roundRes.push(m);out.lg=m;
+   if(m.h===S.ci)S.budget+=Math.round(S.cap*0.0007);
+  } else roundRes.push(simQuick(p[0],p[1]));
+ });
+ roundRes.forEach(applyTable);
+ S.res.push(roundRes);
+ if(CUP_ROUNDS.includes(S.round)){const cu=cupProgress();out.cup=cu;if(cu){cu.results.forEach(m=>{if(m.h===S.ci)S.budget+=Math.round(S.cap*0.0007)})}}
+ S.last=out.lg;S.lastCup=out.cup;
+ S.round++;save();
+ return out;
+}
+
+function refreshMarket(){
+ S.market=[];
+ const others=[...Array(16).keys()].filter(i=>i!==S.ci);
+ shuffle(others).slice(0,8).forEach(ci=>{
+  const sq=S.squads[ci];
+  for(let k=0;k<2;k++){const p=pick(sq);S.market.push({ci,pid:p.id})}
+ });
+}
+function marketEntries(){
+ return S.market.map(e=>{
+  const p=S.squads[e.ci].find(x=>x.id===e.pid);
+  return p?{p,ci:e.ci,price:Math.ceil(val(p)*1.5)}:null;
+ }).filter(Boolean);
+}
+const inWindow=()=>[1,2,17,18].includes(S.round);
+
+function endSeason(){
+ const order=[...Array(16).keys()].sort((a,b)=>{
+  const A=S.tab[a],B=S.tab[b];
+  return (B.pts-A.pts)||((B.gf-B.ga)-(A.gf-A.ga))||(B.gf-A.gf);
+ });
+ const pos=order.indexOf(S.ci)+1;
+ const prize=1600-(pos-1)*100;
+ S.budget+=prize;
+ if(S.cup.done===S.ci)S.budget+=300;
+ else if(S.cup.done!=null&&S.cup.done===S.cup.ru)S.budget+=150;
+ let best=null,bg=0;
+ for(const id in S.gsl)if(S.gsl[id]>bg){bg=S.gsl[id];best=id}
+ const nameOf=id=>{const ci=+id.split('_')[0];const p=S.squads[ci].find(x=>x.id===id);return p?pname(p):'?'}; 
+ const rec={season:S.season,champ:CLUBS[order[0]].n,champPts:S.tab[order[0]].pts,
+  cupWinner:S.cup.done!=null?CLUBS[S.cup.done].n:'—',top:best?nameOf(best)+' — '+bg:'—',myPos:pos};
+ S.hist.unshift(rec);
+ if(S.ci===order[0])S.tro.t++;
+ if(S.cup.done===S.ci)S.tro.c++;
+ // возраст и прогресс
+ S.squads.forEach((sq,ci)=>{
+  sq.forEach(p=>{p.age++;if(p.age<=23)p.r=Math.min(94,p.r+1+rnd(2));else if(p.age>=31)p.r=Math.max(50,p.r-1-rnd(2));p.f=70+rnd(31);p.inj=0});
+  for(let i=sq.length-1;i>=0;i--)if(sq[i].age>=37){sq.splice(i,1);sq.push(genPlayer(clamp(CLUBS[ci].str-8+rnd(6),55,80),pick(POSALL)))}
+  sq.forEach((p,i)=>p.id=ci+'_'+i);
+ });
+ S.tab=S.tab.map(()=>({w:0,d:0,l:0,gf:0,ga:0,pts:0}));
+ S.gsl={};S.res=[];S.round=1;S.season++;
+ const f=makeFixtures(16).map(rd=>shuffle(rd.map(p=>Math.random()<0.5?[p[0],p[1]]:[p[1],p[0]])));
+ shuffle(f);S.fix=f;
+ S.cup={stage:0,done:null,ru:null,next:null,last:null};
+ S.last=null;S.lastCup=null;
+ refreshMarket();save();
+ return rec;
+}
+function expandStadium(){
+ if(S.cap>=80000)return false;
+ const cost=Math.round(S.cap/1000*0.6);
+ if(S.budget<cost)return false;
+ S.budget-=cost;S.cap+=2000;save();return true;
+}
+
+/* ================= ИНТЕРФЕЙС ================= */
+if(!LOGIC){
+ const $=s=>document.querySelector(s);
+ const hdr=$('#hdr'),screen=$('#screen'),navEl=$('#nav'),over=$('#over');
+ const crest=ci=>'<div class="crest" style="background:'+CLUBS[ci].col+'">'+CLUBS[ci].n.replace('Крылья Советов','КС').split(' ').map(w=>w[0]).slice(0,2).join('')+'</div>';
+
+ function buildNav(){
+  const items=[['match','⚽','Матч'],['season','📅','Сезон'],['table','🏆','Таблица'],['squad','👥','Состав'],['tactics','📋','Тактика'],['market','💰','Рынок'],['club','🏟','Клуб']];
+  navEl.innerHTML=items.map(i=>'<button data-s="'+i[0]+'"><span class="ic">'+i[1]+'</span>'+i[2]+'</button>').join('');
+  navEl.querySelectorAll('button').forEach(b=>b.onclick=()=>nav(b.dataset.s));
+ }
+ function nav(s){
+  navEl.querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.s===s));
+  ({match:renderMatch,season:renderSeason,table:renderTable,squad:renderSquad,tactics:renderTactics,market:renderMarket,club:renderClub})[s]();
+  window.scrollTo(0,0);
+ }
+ function drawHdr(){
+  const c=CLUBS[S.ci];
+  hdr.innerHTML=crest(S.ci)+'<div><div class="hname">'+c.n+'</div><div class="hsub">Сезон '+S.season+' · Тур '+Math.min(S.round,30)+'</div></div>'+
+   '<div class="hright">💰 '+fmt(S.budget)+' млн ₽<br>🏟 '+fmt(S.cap)+'</div>';
+ }
+ function matchName(i){return CLUBS[i].n}
+
+ function renderMatch(){
+  drawHdr();
+  if(S.round>30){renderEnd();return}
+  const fx=S.fix[S.round-1];
+  const mi=fx.findIndex(p=>p[0]===S.ci||p[1]===S.ci);
+  let opp='—',home=true;
+  if(mi>=0){const pr=fx[mi];home=pr[0]===S.ci;opp=(home?'дома против ':'в гостях против ')+matchName(home?pr[1]:pr[0])}
+  const hasCup=CUP_ROUNDS.includes(S.round)&&S.cup.stage<4;
+  let html='<div class="card"><h3>⚽ Тур '+S.round+'</h3>';
+  if(mi>=0)html+='<div class="big">'+(home?matchName(S.ci)+' — '+matchName(home?fx[mi][1]:fx[mi][0]):matchName(S.ci)+' — '+opp.replace('в гостях против ',''))+'</div><div class="small" style="text-align:center">'+(home?'дома':'в гостях')+' · '+CLUBS[home?fx[mi][0]:fx[mi][1]].st+'</div>';
+  else html+='<div class="small">В этом туре ваша команда не играет.</div>';
+  if(hasCup)html+='<div class="small" style="margin-top:6px">🏆 В этом туре также матч Кубка России: '+STAGE[S.cup.stage]+'</div>';
+  html+='<div style="text-align:center;margin-top:10px"><button class="btn gold" id="play">▶ Играть тур</button></div></div>';
+  if(S.last){
+   const m=S.last;const uh=m.h===S.ci||m.a===S.ci;
+   html+='<div class="card"><h3>Результат тура</h3>';
+   if(uh){
+    const my=m.h===S.ci?m.gh:m.ga,op=m.h===S.ci?m.ga:m.gh;
+    html+='<div class="big">'+my+' : '+op+'</div>';
+    html+=m.ev.filter(e=>e.p||e.side==='p').map(e=>{
+     if(e.side==='p')return '<div class="ev"><span>'+e.txt+'</span><span></span></div>';
+     const sc=(()=>{let a=0,b=0;for(const x of m.ev){if(x.m>e.m)break;if(x.p){if(x.side==='h')a++;else b++}}return (e.side==='h'?a+1:a)+' : '+(e.side==='a'?b+1:b)})();
+     return '<div class="ev"><span>'+e.m+"' "+(e.side==='h'?'⚽ '+e.name:'⚽ '+e.name)+'</span><span>'+sc+'</span></div>';
+    }).join('');
+   }
+   html+='<h3 style="margin-top:10px">Другие матчи тура</h3>'+S.res[S.res.length-1].filter(x=>x.h!==S.ci&&x.a!==S.ci).map(x=>'<div class="ev"><span>'+matchName(x.h)+' — '+matchName(x.a)+'</span><span>'+x.gh+':'+x.ga+'</span></div>').join('');
+   html+='</div>';
+  }
+  if(S.lastCup){
+   html+='<div class="card"><h3>🏆 Кубок России · '+S.lastCup.stage+'</h3>'+S.lastCup.results.map(r=>{
+    const me=r.h===S.ci||r.a===S.ci;
+    let sc=r.gh+':'+r.ga;if(r.gh===r.ga)sc+=' (пен. '+r.penH+':'+r.penA+')';
+    return '<div class="ev"'+(me?' style="font-weight:700"':'')+'><span>'+matchName(r.h)+' — '+matchName(r.a)+'</span><span>'+sc+'</span></div>';
+   }).join('')+'</div>';
+  }
+  screen.innerHTML=html;
+  $('#play').onclick=()=>{playRound();renderMatch()};
+ }
+ function renderSeason(){
+  drawHdr();
+  let html='<div class="card"><h3>📅 Календарь и результаты</h3>';
+  for(let r=0;r<30;r++){
+   const fx=S.fix[r];const mi=fx.findIndex(p=>p[0]===S.ci||p[1]===S.ci);
+   const pr=fx[mi];
+   let line;
+   if(r<S.res.length){
+    const um=S.res[r].find(x=>x.h===S.ci||x.a===S.ci);
+    const my=um.h===S.ci?um.gh:um.ga,op=um.h===S.ci?um.ga:um.gh;
+    const res=my>op?'✅':my<op?'❌':'➖';
+    line=res+' '+(um.h===S.ci?'дома':'в гостях')+' против '+matchName(um.h===S.ci?um.a:um.h)+' · '+my+':'+op;
+   } else {
+    const home=pr[0]===S.ci;
+    line='• '+(home?'дома':'в гостях')+' против '+matchName(home?pr[1]:pr[0])+(CUP_ROUNDS.includes(r+1)?' · + Кубок':'');
+   }
+   html+='<div class="ev"><span>Тур '+(r+1)+'</span><span>'+line+'</span></div>';
+  }
+  html+='</div>';
+  screen.innerHTML=html;
+ }
+ function renderTable(){
+  drawHdr();
+  const order=[...Array(16).keys()].sort((a,b)=>{
+   const A=S.tab[a],B=S.tab[b];
+   return (B.pts-A.pts)||((B.gf-B.ga)-(A.gf-A.ga))||(B.gf-A.gf);
+  });
+  let html='<div class="card"><h3>🏆 Таблица · сезон '+S.season+'</h3><table><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>П</th><th>РМ</th><th>О</th></tr>';
+  order.forEach((ci,i)=>{
+   const t=S.tab[ci];
+   html+='<tr'+(ci===S.ci?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+matchName(ci)+'</td><td>'+(t.w+t.d+t.l)+'</td><td>'+t.w+'</td><td>'+t.l+'</td><td>'+(t.gf-t.ga>0?'+':'')+(t.gf-t.ga)+'</td><td><b>'+t.pts+'</b></td></tr>';
+  });
+  html+='</table></div>';
+  // бомбардиры
+  const nameMap={};S.squads.forEach(sq=>sq.forEach(p=>nameMap[p.id]=pname(p)));
+  const sc=Object.entries(S.gsl).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  html+='<div class="card"><h3>⚽ Бомбардиры</h3>'+(sc.length?sc.map(e=>'<div class="ev"><span>'+nameMap[e[0]]+'</span><span>'+e[1]+'</span></div>').join(''):'<div class="small">Пока никто не забил.</div>')+'</div>';
+  // кубок
+  const c=S.cup;
+  html+='<div class="card"><h3>🏆 Кубок России</h3>';
+  if(c.done!=null)html+='<div class="small">Обладатель кубка: <b>'+matchName(c.done)+'</b></div>';
+  else if(c.last)html+='<div class="small">'+c.last.stage+':</div>'+c.last.results.map(r=>{
+    let sc=r.gh+':'+r.ga;if(r.gh===r.ga)sc+=' (пен. '+r.penH+':'+r.penA+')';
+    return '<div class="ev"><span>'+matchName(r.h)+' — '+matchName(r.a)+'</span><span>'+sc+'</span></div>'}).join('')+
+   '<div class="small" style="margin-top:4px">Следующий раунд: тур '+CUP_ROUNDS[c.stage]+'</div>';
+  else html+='<div class="small">Жеребьёвка состоится в туре '+CUP_ROUNDS[0]+'.</div>';
+  html+='</div>';
+  if(S.hist.length){
+   html+='<div class="card"><h3>📜 История сезонов</h3>'+S.hist.slice(0,6).map(h=>'<div class="ev"><span>Сезон '+h.season+': '+h.champ+' ('+h.champPts+' очк.)</span><span>🏆 '+h.cupWinner+'</span></div>').join('')+'</div>';
+  }
+  screen.innerHTML=html;
+ }
+ function renderSquad(){
+  drawHdr();
+  const sq=S.squads[S.ci].slice().sort((a,b)=>POSALL.indexOf(a.pos)-POSALL.indexOf(b.pos)||b.r-a.r);
+  let html='<div class="card"><h3>👥 Состав ('+sq.length+')</h3><table><tr><th>Поз</th><th>Игрок</th><th>Возр</th><th>Рейт</th><th>Форма</th><th></th></tr>';
+  sq.forEach(p=>{
+   const fc=p.f>=80?'fgood':p.f<60?'fbad':'';
+   html+='<tr><td>'+p.pos+'</td><td>'+pname(p)+'</td><td>'+p.age+'</td><td><b>'+p.r+'</b></td>'+
+    '<td class="'+fc+'">'+p.f+'%'+(p.inj>0?' <span class="tinj">🩹'+p.inj+'т</span>':'')+'</td>'+
+    '<td>'+(inWindow()&&sq.length>14?'<button class="btn sm red" data-sell="'+p.id+'">+'+fmt(val(p)*0.75)+' млн</button>':'')+'</td></tr>';
+  });
+  html+='</table><div class="small" style="margin-top:6px">Форма растёт у игроков основы после побед и падает после поражений. Травмы (🩹) выбивают игрока на несколько туров.</div></div>';
+  screen.innerHTML=html;
+  screen.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.sell;const sq=S.squads[S.ci];const i=sq.findIndex(p=>p.id===id);
+   if(i<0||sq.length<=14)return;
+   S.budget+=Math.round(val(sq[i])*0.75);
+   S.market=S.market.filter(e=>e.pid!==id);
+   sq.splice(i,1);save();renderSquad();
+  });
+ }
+ function renderTactics(){
+  drawHdr();
+  let html='<div class="card"><h3>📋 Схема</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
+  Object.keys(FORMS).forEach(f=>{html+='<button class="btn sm'+(S.tac.sys===f?' gold':'')+'" data-f="'+f+'">'+f+'</button>'});
+  html+='</div><h3 style="margin-top:12px">Настройка</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
+  for(const k in STYLES){html+='<button class="btn sm'+(S.tac.style===k?' gold':'')+'" data-st="'+k+'">'+STYLES[k].n+'</button>'}
+  html+='</div></div><div class="pitch">';
+  const L=pickLineup(S.ci,S.tac.sys);
+  const order=['НАП','ПЗ','ЗАЩ','ВРТ'];
+  order.forEach(pos=>{
+   html+='<div class="row">'+L[pos].map(p=>'<div class="pl">'+pname(p).split(' ')[0]+'<br><b>'+p.r+'</b>'+(p.f>=80?'<br>🔥':p.f<60?'<br>😴':'')+'</div>').join('')+'</div>';
+  });
+  html+='</div><div class="small" style="margin-top:8px">Состав подбирается автоматически по рейтингу и форме. Травмированные не попадают в заявку.</div>';
+  screen.innerHTML=html;
+  screen.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.tac.sys=b.dataset.f;save();renderTactics()});
+  screen.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.tac.style=b.dataset.st;save();renderTactics()});
+ }
+ function renderMarket(){
+  drawHdr();
+  let html='<div class="card"><h3>💰 Трансферный рынок</h3>';
+  if(!inWindow()){html+='<div class="small">Окно закрыто. Трансферы доступны в турах 1–2 и 17–18.</div></div>';screen.innerHTML=html;return}
+  const list=marketEntries();
+  if(!list.length)html+='<div class="small">Свободных вариантов нет.</div>';
+  else{
+   html+='<table><tr><th>Игрок</th><th>Клуб</th><th>Поз</th><th>Рейт</th><th>Цена</th><th></th></tr>';
+   list.forEach((e,i)=>{
+    html+='<tr><td>'+pname(e.p)+'</td><td>'+matchName(e.ci)+'</td><td>'+e.p.pos+'</td><td>'+e.p.r+'</td><td>'+fmt(e.price)+'</td><td>'+(S.budget>=e.price&&S.squads[S.ci].length<24?'<button class="btn sm gold" data-buy="'+i+'">Купить</button>':'')+'</td></tr>';
+   });
+   html+='</table>';
+  }
+  html+='</div>';
+  screen.innerHTML=html;
+  screen.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
+   const list=marketEntries();const e=list[+b.dataset.buy];if(!e)return;
+   const sq=S.squads[e.ci];const i=sq.findIndex(x=>x.id===e.p.id);if(i<0)return;
+   sq.splice(i,1);
+   const p=e.p;p.f=70+rnd(21);
+   S.squads[S.ci].push(p);
+   S.budget-=e.price;
+   S.market=S.market.filter(m=>m.pid!==p.id);
+   save();renderMarket();
+  });
+ }
+ function renderClub(){
+  drawHdr();
+  const c=CLUBS[S.ci];
+  const cost=Math.round(S.cap/1000*0.6);
+  let html='<div class="card"><h3>🏟 Клуб «'+c.n+'»</h3>'+
+   '<div class="ev"><span>Город</span><span>'+c.c+'</span></div>'+
+   '<div class="ev"><span>Стадион</span><span>'+c.st+' · '+fmt(S.cap)+' мест</span></div>'+
+   '<div class="ev"><span>Доход с домашнего матча</span><span>~'+fmt(S.cap*0.0007)+' млн ₽</span></div>'+
+   '<div style="margin-top:10px">'+(S.cap<80000?'<button class="btn sm gold" id="exp">Расширить стадион (+2000 мест) — '+cost+' млн</button>':'<div class="small">Максимальная вместимость достигнута.</div>')+'</div></div>';
+  html+='<div class="card"><h3>🏅 Трофеи</h3><div class="ev"><span>Чемпион РПЛ</span><span>'+S.tro.t+'×</span></div><div class="ev"><span>Кубок России</span><span>'+S.tro.c+'×</span></div></div>';
+  html+='<div class="card"><h3>📜 История</h3>'+(S.hist.length?S.hist.map(h=>'<div class="ev"><span>Сезон '+h.season+' — вы: '+h.myPos+'-е место</span><span>чемпион: '+h.champ+'</span></div>').join(''):'<div class="small">Первый сезон в разгаре.</div>')+'</div>';
+  html+='<div class="card"><h3>⚙️ Управление</h3><button class="btn red" id="reset">Начать новую карьеру</button><div class="small" style="margin-top:6px">Прогресс сохраняется автоматически в браузере.</div></div>';
+  screen.innerHTML=html;
+  const e=$('#exp');if(e)e.onclick=()=>{expandStadium();renderClub()};
+  $('#reset').onclick=()=>{if(confirm('Начать новую карьеру? Прогресс текущей будет удалён.')){localStorage.removeItem('fmrpl3');S=null;showPick()}};
+ }
+ function renderEnd(){
+  const rec=endSeason();
+  drawHdr();
+  over.innerHTML='<div class="card"><h3 style="text-align:center">🎉 Сезон '+rec.season+' завершён</h3>'+
+   '<div class="ev"><span>Ваше место</span><span>'+rec.myPos+'</span></div>'+
+   '<div class="ev"><span>Чемпион</span><span>'+rec.champ+' ('+rec.champPts+' очк.)</span></div>'+
+   '<div class="ev"><span>Кубок России</span><span>'+rec.cupWinner+'</span></div>'+
+   '<div class="ev"><span>Лучший бомбардир</span><span>'+rec.top+'</span></div>'+
+   '<div class="ev"><span>Призовые</span><span>+'+fmt(1600-(rec.myPos-1)*100)+' млн ₽</span></div>'+
+   '<div style="text-align:center;margin-top:10px"><button class="btn gold" id="next">Начать сезон '+(rec.season+1)+'</button></div></div>';
+  over.classList.add('show');
+  $('#next').onclick=()=>{over.classList.remove('show');nav('match')};
+ }
+ function showPick(){
+  over.innerHTML='<div class="card"><h3>⚽ Выберите клуб для карьеры</h3>'+
+   CLUBS.map((c,i)=>'<button class="btn" style="display:block;width:100%;margin-bottom:8px;text-align:left;background:'+c.col+';border-bottom-color:rgba(0,0,0,.4)" data-ci="'+i+'">'+c.n+' <span style="font-weight:400;font-size:12px">· '+c.c+' · сила '+c.str+'</span></button>').join('')+'</div>';
+  over.classList.add('show');
+  over.querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{newGame(+b.dataset.ci);over.classList.remove('show');initUI()});
+ }
+ function initUI(){
+  buildNav();nav('match');
+  if(S.round>30)renderEnd();
+ }
+ if(load()){initUI()}else{showPick()}
+ if('serviceWorker' in navigator && location.protocol!=='file:'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
+}
+</script>
+</body></html>
